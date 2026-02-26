@@ -1,4 +1,5 @@
-#pragma once
+#ifndef _UART_H_
+#define _UART_H_
 
 #include <inttypes.h>
 
@@ -8,3 +9,5 @@
 
 esp_err_t uart_init(uint32_t buf_size);
 void uart_loop(uint32_t uart_buf_size);
+
+#endif

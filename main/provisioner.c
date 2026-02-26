@@ -426,12 +426,7 @@ void example_ble_mesh_custom_model_cb(esp_ble_mesh_model_cb_event_t event,
             uint16_t len = param->model_operation.length;
             uint8_t *data = param->model_operation.msg;
 
-            if (len == 0 || len > 380) {
-                ESP_LOGE(TAG, "Invalid length %u", len);
-                return;
-            }
-
-            ESP_LOGI(TAG, "Received text (%u bytes): %s", len, data);
+            decode_pkt(data, len);
 
             esp_err_t err = esp_ble_mesh_server_model_send_msg(
                     &vnd_models[0],
@@ -452,7 +447,7 @@ void example_ble_mesh_custom_model_cb(esp_ble_mesh_model_cb_event_t event,
     }
 }
 
-void example_ble_mesh_send_vendor_message(char *msg, int msg_len)
+void example_ble_mesh_send_vendor_message(struct msg_pkt *pkt)
 {
     esp_ble_mesh_msg_ctx_t ctx = {0};
 
@@ -465,12 +460,18 @@ void example_ble_mesh_send_vendor_message(char *msg, int msg_len)
         vendor_client.model,
         &ctx,
         ESP_BLE_MESH_VND_MODEL_OP_SEND,
-        msg_len,
-        (uint8_t *)msg,
+        MAX_PKT_LEN,
+        (uint8_t *)pkt,
         MSG_TIMEOUT,
         true,
         MSG_ROLE
     );
+
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Node send failed (err %d)", err);
+    } else {
+        ESP_LOGI(TAG, "Node sent: [%s]: %s", pkt->username, pkt->msg);
+    }
 
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "Send failed");

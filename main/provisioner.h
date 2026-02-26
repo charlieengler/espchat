@@ -60,6 +60,6 @@ void example_ble_mesh_provisioning_cb(esp_ble_mesh_prov_cb_event_t event, esp_bl
 void example_ble_mesh_config_client_cb(esp_ble_mesh_cfg_client_cb_event_t event, esp_ble_mesh_cfg_client_cb_param_t *param);
 void example_ble_mesh_custom_model_cb(esp_ble_mesh_model_cb_event_t event, esp_ble_mesh_model_cb_param_t *param);
 
-void example_ble_mesh_send_vendor_message(char *msg, int msg_len);
+void example_ble_mesh_send_vendor_message(struct msg_pkt *pkt);
 
 #endif

@@ -1,6 +1,5 @@
 #include "uart.h"
 
-
 #if CONFIG_DEVICE_ROLE_PROVISIONER
 #include "provisioner.h"
 #define SEND_CB example_ble_mesh_send_vendor_message
@@ -8,6 +7,8 @@
 #include "node.h"
 #define SEND_CB node_send_vendor_message
 #endif
+
+uint8_t username_set = 0;
 
 esp_err_t uart_init(uint32_t buf_size) {
     esp_err_t err;
@@ -27,8 +28,10 @@ esp_err_t uart_init(uint32_t buf_size) {
 void uart_loop(uint32_t uart_buf_size) {
     esp_err_t err;
 
-    char msg[uart_buf_size];
-    int msg_len = 0;
+    // TODO: Free me at some point
+    struct msg_pkt *pkt = malloc(sizeof(struct msg_pkt));
+    pkt->msg[0] = '\0';
+    pkt->msg_len = 0;
 
     while (1) {
         char data[uart_buf_size];
@@ -42,26 +45,35 @@ void uart_loop(uint32_t uart_buf_size) {
         }
 
         recv_len = uart_read_bytes(UART_NUM_0, data, recv_len, 100);
-        if(msg_len + recv_len > uart_buf_size - 1) {
-            send_msg(SEND_CB, msg, &msg_len);
+        if(pkt->msg_len + recv_len > uart_buf_size - 1) {
+            ESP_LOGE(TAG, "Message is too long for uart buffer");
+
+            continue;
         }
 
         for (int i = 0; i < recv_len; i++) {
             char c = data[i];
 
-            // ENTER key
-            if (c == '\r' || c == '\n') {
+            if(c == '\r' || c == '\n') {
                 uart_write_bytes(UART_NUM_0, "\r\n", 2);
-                send_msg(SEND_CB, msg, &msg_len);
-                msg_len = 0;
+                if(!username_set) {
+                    strncpy(pkt->username, pkt->msg, MAX_NAME_LEN);
+
+                    username_set = 1;
+                } else {
+                    send_msg(SEND_CB, pkt);
+                }
+
+                pkt->msg[0] = '\0';
+                pkt->msg_len = 0;
+
                 continue;
             }
 
-            // BACKSPACE (ASCII 127 or 8)
-            if (c == 127 || c == 8) {
-                if (msg_len > 0) {
-                    msg_len--;
-                    msg[msg_len] = '\0';
+            if(c == 127 || c == 8) {
+                if(pkt->msg_len > 0) {
+                    pkt->msg_len--;
+                    pkt->msg[pkt->msg_len] = '\0';
 
                     // erase character visually
                     uart_write_bytes(UART_NUM_0, "\b \b", 3);
@@ -69,10 +81,9 @@ void uart_loop(uint32_t uart_buf_size) {
                 continue;
             }
 
-            // Normal character
-            if (msg_len < uart_buf_size - 1) {
-                msg[msg_len++] = c;
-                msg[msg_len] = '\0';
+            if(pkt->msg_len < MAX_MSG_LEN - 1) {
+                pkt->msg[pkt->msg_len++] = c;
+                pkt->msg[pkt->msg_len] = '\0';
 
                 uart_write_bytes(UART_NUM_0, &c, 1);  // echo
             }
