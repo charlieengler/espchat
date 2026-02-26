@@ -60,8 +60,10 @@ static bool ctx_valid = false;
 
 static void prov_complete(uint16_t net_idx, uint16_t addr, uint8_t flags, uint32_t iv_index)
 {
+#if NEW_CONN_DEBUG_INFO
     ESP_LOGI(TAG, "net_idx 0x%03x, addr 0x%04x", net_idx, addr);
     ESP_LOGI(TAG, "flags 0x%02x, iv_index 0x%08" PRIx32, flags, iv_index);
+#endif
 }
 
 void example_ble_mesh_provisioning_cb(esp_ble_mesh_prov_cb_event_t event,
@@ -75,17 +77,25 @@ void example_ble_mesh_provisioning_cb(esp_ble_mesh_prov_cb_event_t event,
             ESP_LOGI(TAG, "ESP_BLE_MESH_NODE_PROV_ENABLE_COMP_EVT, err_code %d", param->node_prov_enable_comp.err_code);
             break;
         case ESP_BLE_MESH_NODE_PROV_LINK_OPEN_EVT:
+        #if NEW_CONN_DEBUG_INFO
             ESP_LOGI(TAG, "ESP_BLE_MESH_NODE_PROV_LINK_OPEN_EVT, bearer %s",
                 param->node_prov_link_open.bearer == ESP_BLE_MESH_PROV_ADV ? "PB-ADV" : "PB-GATT");
+        #endif
             break;
         case ESP_BLE_MESH_NODE_PROV_LINK_CLOSE_EVT:
+        #if NEW_CONN_DEBUG_INFO
             ESP_LOGI(TAG, "ESP_BLE_MESH_NODE_PROV_LINK_CLOSE_EVT, bearer %s",
                 param->node_prov_link_close.bearer == ESP_BLE_MESH_PROV_ADV ? "PB-ADV" : "PB-GATT");
+        #endif
             break;
         case ESP_BLE_MESH_NODE_PROV_COMPLETE_EVT:
+        #if NEW_CONN_DEBUG_INFO
             ESP_LOGI(TAG, "ESP_BLE_MESH_NODE_PROV_COMPLETE_EVT");
+        #endif
+
             prov_complete(param->node_prov_complete.net_idx, param->node_prov_complete.addr,
                 param->node_prov_complete.flags, param->node_prov_complete.iv_index);
+
             break;
         case ESP_BLE_MESH_NODE_PROV_RESET_EVT:
             ESP_LOGI(TAG, "ESP_BLE_MESH_NODE_PROV_RESET_EVT");
@@ -104,22 +114,26 @@ void example_ble_mesh_config_server_cb(esp_ble_mesh_cfg_server_cb_event_t event,
     if (event == ESP_BLE_MESH_CFG_SERVER_STATE_CHANGE_EVT) {
         switch (param->ctx.recv_op) {
             case ESP_BLE_MESH_MODEL_OP_APP_KEY_ADD:
+            #if NEW_CONN_DEBUG_INFO
                 ESP_LOGI(TAG, "ESP_BLE_MESH_MODEL_OP_APP_KEY_ADD");
                 ESP_LOGI(TAG, "net_idx 0x%04x, app_idx 0x%04x",
                     param->value.state_change.appkey_add.net_idx,
                     param->value.state_change.appkey_add.app_idx);
                 ESP_LOG_BUFFER_HEX("AppKey", param->value.state_change.appkey_add.app_key, 16);
+            #endif
 
                 node_net_idx = param->value.state_change.appkey_add.net_idx;
                 node_app_idx = param->value.state_change.appkey_add.app_idx;
                 break;
             case ESP_BLE_MESH_MODEL_OP_MODEL_APP_BIND:
+            #if NEW_CONN_DEBUG_INFO
                 ESP_LOGI(TAG, "ESP_BLE_MESH_MODEL_OP_MODEL_APP_BIND");
                 ESP_LOGI(TAG, "elem_addr 0x%04x, app_idx 0x%04x, cid 0x%04x, mod_id 0x%04x",
                     param->value.state_change.mod_app_bind.element_addr,
                     param->value.state_change.mod_app_bind.app_idx,
                     param->value.state_change.mod_app_bind.company_id,
                     param->value.state_change.mod_app_bind.model_id);
+            #endif
                 break;
             default:
                 break;

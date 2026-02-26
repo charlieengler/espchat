@@ -44,6 +44,8 @@
 
 #define TAG "ESPCHAT_PROV"
 
+#define NEW_CONN_DEBUG_INFO 0
+
 extern nvs_handle_t NVS_HANDLE;
 
 extern struct esp_ble_mesh_key {

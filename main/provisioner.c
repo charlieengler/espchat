@@ -118,9 +118,11 @@ static esp_err_t prov_complete(uint16_t node_index, const esp_ble_mesh_octet16_t
     char name[10] = {'\0'};
     esp_err_t err;
 
+#if NEW_CONN_DEBUG_INFO
     ESP_LOGI(TAG, "node_index %u, primary_addr 0x%04x, element_num %u, net_idx 0x%03x",
         node_index, primary_addr, element_num, net_idx);
     ESP_LOG_BUFFER_HEX("uuid", uuid, ESP_BLE_MESH_OCTET16_LEN);
+#endif
 
     store.server_addr = primary_addr;
     mesh_example_info_store(); /* Store proper mesh example info */
@@ -161,10 +163,12 @@ static void recv_unprov_adv_pkt(uint8_t dev_uuid[ESP_BLE_MESH_OCTET16_LEN], uint
      * to the application layer.
      */
 
+#if NEW_CONN_DEBUG_INFO
     ESP_LOG_BUFFER_HEX("Device address", addr, BD_ADDR_LEN);
     ESP_LOGI(TAG, "Address type 0x%02x, adv type 0x%02x", addr_type, adv_type);
     ESP_LOG_BUFFER_HEX("Device UUID", dev_uuid, ESP_BLE_MESH_OCTET16_LEN);
     ESP_LOGI(TAG, "oob info 0x%04x, bearer %s", oob_info, (bearer & ESP_BLE_MESH_PROV_ADV) ? "PB-ADV" : "PB-GATT");
+#endif
 
     memcpy(add_dev.addr, addr, BD_ADDR_LEN);
     add_dev.addr_type = (esp_ble_mesh_addr_type_t)addr_type;
@@ -183,75 +187,114 @@ static void recv_unprov_adv_pkt(uint8_t dev_uuid[ESP_BLE_MESH_OCTET16_LEN], uint
 void example_ble_mesh_provisioning_cb(esp_ble_mesh_prov_cb_event_t event,
                                              esp_ble_mesh_prov_cb_param_t *param)
 {
+    static esp_ble_mesh_octet16_t last_provisioned_uuid;
+
     switch (event) {
-    case ESP_BLE_MESH_PROV_REGISTER_COMP_EVT:
-        ESP_LOGI(TAG, "ESP_BLE_MESH_PROV_REGISTER_COMP_EVT, err_code %d", param->prov_register_comp.err_code);
-        mesh_example_info_restore(); /* Restore proper mesh example info */
-        break;
-    case ESP_BLE_MESH_PROVISIONER_PROV_ENABLE_COMP_EVT:
-        ESP_LOGI(TAG, "ESP_BLE_MESH_PROVISIONER_PROV_ENABLE_COMP_EVT, err_code %d", param->provisioner_prov_enable_comp.err_code);
-        break;
-    case ESP_BLE_MESH_PROVISIONER_PROV_DISABLE_COMP_EVT:
-        ESP_LOGI(TAG, "ESP_BLE_MESH_PROVISIONER_PROV_DISABLE_COMP_EVT, err_code %d", param->provisioner_prov_disable_comp.err_code);
-        break;
-    case ESP_BLE_MESH_PROVISIONER_RECV_UNPROV_ADV_PKT_EVT:
-        ESP_LOGI(TAG, "ESP_BLE_MESH_PROVISIONER_RECV_UNPROV_ADV_PKT_EVT");
-        recv_unprov_adv_pkt(param->provisioner_recv_unprov_adv_pkt.dev_uuid, param->provisioner_recv_unprov_adv_pkt.addr,
-                            param->provisioner_recv_unprov_adv_pkt.addr_type, param->provisioner_recv_unprov_adv_pkt.oob_info,
-                            param->provisioner_recv_unprov_adv_pkt.adv_type, param->provisioner_recv_unprov_adv_pkt.bearer);
-        break;
-    case ESP_BLE_MESH_PROVISIONER_PROV_LINK_OPEN_EVT:
-        ESP_LOGI(TAG, "ESP_BLE_MESH_PROVISIONER_PROV_LINK_OPEN_EVT, bearer %s",
-            param->provisioner_prov_link_open.bearer == ESP_BLE_MESH_PROV_ADV ? "PB-ADV" : "PB-GATT");
-        break;
-    case ESP_BLE_MESH_PROVISIONER_PROV_LINK_CLOSE_EVT:
-        ESP_LOGI(TAG, "ESP_BLE_MESH_PROVISIONER_PROV_LINK_CLOSE_EVT, bearer %s, reason 0x%02x",
-            param->provisioner_prov_link_close.bearer == ESP_BLE_MESH_PROV_ADV ? "PB-ADV" : "PB-GATT", param->provisioner_prov_link_close.reason);
-        break;
-    case ESP_BLE_MESH_PROVISIONER_PROV_COMPLETE_EVT:
-        prov_complete(param->provisioner_prov_complete.node_idx, param->provisioner_prov_complete.device_uuid,
-                      param->provisioner_prov_complete.unicast_addr, param->provisioner_prov_complete.element_num,
-                      param->provisioner_prov_complete.netkey_idx);
-        break;
-    case ESP_BLE_MESH_PROVISIONER_ADD_UNPROV_DEV_COMP_EVT:
-        ESP_LOGI(TAG, "ESP_BLE_MESH_PROVISIONER_ADD_UNPROV_DEV_COMP_EVT, err_code %d", param->provisioner_add_unprov_dev_comp.err_code);
-        break;
-    case ESP_BLE_MESH_PROVISIONER_SET_DEV_UUID_MATCH_COMP_EVT:
-        ESP_LOGI(TAG, "ESP_BLE_MESH_PROVISIONER_SET_DEV_UUID_MATCH_COMP_EVT, err_code %d", param->provisioner_set_dev_uuid_match_comp.err_code);
-        break;
-    case ESP_BLE_MESH_PROVISIONER_SET_NODE_NAME_COMP_EVT:
-        ESP_LOGI(TAG, "ESP_BLE_MESH_PROVISIONER_SET_NODE_NAME_COMP_EVT, err_code %d", param->provisioner_set_node_name_comp.err_code);
-        if (param->provisioner_set_node_name_comp.err_code == 0) {
-            const char *name = esp_ble_mesh_provisioner_get_node_name(param->provisioner_set_node_name_comp.node_index);
-            if (name) {
-                ESP_LOGI(TAG, "Node %d name %s", param->provisioner_set_node_name_comp.node_index, name);
+        case ESP_BLE_MESH_PROV_REGISTER_COMP_EVT:
+            ESP_LOGI(TAG, "ESP_BLE_MESH_PROV_REGISTER_COMP_EVT, err_code %d", param->prov_register_comp.err_code);
+            mesh_example_info_restore(); /* Restore proper mesh example info */
+            break;
+
+        case ESP_BLE_MESH_PROVISIONER_PROV_ENABLE_COMP_EVT:
+            ESP_LOGI(TAG, "ESP_BLE_MESH_PROVISIONER_PROV_ENABLE_COMP_EVT, err_code %d", param->provisioner_prov_enable_comp.err_code);
+            break;
+
+        case ESP_BLE_MESH_PROVISIONER_PROV_DISABLE_COMP_EVT:
+            ESP_LOGI(TAG, "ESP_BLE_MESH_PROVISIONER_PROV_DISABLE_COMP_EVT, err_code %d", param->provisioner_prov_disable_comp.err_code);
+            break;
+
+        case ESP_BLE_MESH_PROVISIONER_RECV_UNPROV_ADV_PKT_EVT:
+        #if NEW_CONN_DEBUG_INFO
+            ESP_LOGI(TAG, "ESP_BLE_MESH_PROVISIONER_RECV_UNPROV_ADV_PKT_EVT");
+        #endif
+            recv_unprov_adv_pkt(param->provisioner_recv_unprov_adv_pkt.dev_uuid, param->provisioner_recv_unprov_adv_pkt.addr,
+                                param->provisioner_recv_unprov_adv_pkt.addr_type, param->provisioner_recv_unprov_adv_pkt.oob_info,
+                                param->provisioner_recv_unprov_adv_pkt.adv_type, param->provisioner_recv_unprov_adv_pkt.bearer);
+            break;
+
+        case ESP_BLE_MESH_PROVISIONER_PROV_LINK_OPEN_EVT:
+        #if NEW_CONN_DEBUG_INFO
+            ESP_LOGI(TAG, "ESP_BLE_MESH_PROVISIONER_PROV_LINK_OPEN_EVT, bearer %s",
+                param->provisioner_prov_link_open.bearer == ESP_BLE_MESH_PROV_ADV ? "PB-ADV" : "PB-GATT");
+        #endif
+            break;
+
+        case ESP_BLE_MESH_PROVISIONER_PROV_LINK_CLOSE_EVT:
+        #if NEW_CONN_DEBUG_INFO
+            ESP_LOGI(TAG, "ESP_BLE_MESH_PROVISIONER_PROV_LINK_CLOSE_EVT, bearer %s, reason 0x%02x",
+                param->provisioner_prov_link_close.bearer == ESP_BLE_MESH_PROV_ADV ? "PB-ADV" : "PB-GATT", param->provisioner_prov_link_close.reason);
+        #endif
+            esp_ble_mesh_node_t *node = esp_ble_mesh_provisioner_get_node_with_uuid(last_provisioned_uuid);
+            const char *node_name = node ? node->name : "(unknown)";
+
+            ESP_LOGI(TAG, "New node connected: %s", node_name);
+
+            break;
+
+        case ESP_BLE_MESH_PROVISIONER_PROV_COMPLETE_EVT:
+            memcpy(last_provisioned_uuid, param->provisioner_prov_complete.device_uuid, ESP_BLE_MESH_OCTET16_LEN);
+
+            prov_complete(param->provisioner_prov_complete.node_idx, param->provisioner_prov_complete.device_uuid,
+                        param->provisioner_prov_complete.unicast_addr, param->provisioner_prov_complete.element_num,
+                        param->provisioner_prov_complete.netkey_idx);
+            break;
+
+        case ESP_BLE_MESH_PROVISIONER_ADD_UNPROV_DEV_COMP_EVT:
+        #if NEW_CONN_DEBUG_INFO
+            ESP_LOGI(TAG, "ESP_BLE_MESH_PROVISIONER_ADD_UNPROV_DEV_COMP_EVT, err_code %d", param->provisioner_add_unprov_dev_comp.err_code);
+        #endif
+            break;
+
+        case ESP_BLE_MESH_PROVISIONER_SET_DEV_UUID_MATCH_COMP_EVT:
+            ESP_LOGI(TAG, "ESP_BLE_MESH_PROVISIONER_SET_DEV_UUID_MATCH_COMP_EVT, err_code %d", param->provisioner_set_dev_uuid_match_comp.err_code);
+            break;
+
+        case ESP_BLE_MESH_PROVISIONER_SET_NODE_NAME_COMP_EVT:
+        #if NEW_CONN_DEBUG_INFO
+            ESP_LOGI(TAG, "ESP_BLE_MESH_PROVISIONER_SET_NODE_NAME_COMP_EVT, err_code %d", param->provisioner_set_node_name_comp.err_code);
+            if (param->provisioner_set_node_name_comp.err_code == 0) {
+                const char *name = esp_ble_mesh_provisioner_get_node_name(param->provisioner_set_node_name_comp.node_index);
+                if (name) {
+                    ESP_LOGI(TAG, "Node %d name %s", param->provisioner_set_node_name_comp.node_index, name);
+                }
             }
-        }
-        break;
-    case ESP_BLE_MESH_PROVISIONER_ADD_LOCAL_APP_KEY_COMP_EVT:
-        ESP_LOGI(TAG, "ESP_BLE_MESH_PROVISIONER_ADD_LOCAL_APP_KEY_COMP_EVT, err_code %d", param->provisioner_add_app_key_comp.err_code);
-        if (param->provisioner_add_app_key_comp.err_code == 0) {
-            prov_key.app_idx = param->provisioner_add_app_key_comp.app_idx;
-            esp_err_t err = esp_ble_mesh_provisioner_bind_app_key_to_local_model(PROV_OWN_ADDR, prov_key.app_idx,
-                    ESP_BLE_MESH_VND_MODEL_ID_CLIENT, CID_ESP);
-            if (err != ESP_OK) {
-                ESP_LOGE(TAG, "Failed to bind AppKey to vendor client");
+        #endif
+            break;
+
+        case ESP_BLE_MESH_PROVISIONER_ADD_LOCAL_APP_KEY_COMP_EVT:
+        #if NEW_CONN_DEBUG_INFO
+            ESP_LOGI(TAG, "ESP_BLE_MESH_PROVISIONER_ADD_LOCAL_APP_KEY_COMP_EVT, err_code %d", param->provisioner_add_app_key_comp.err_code);
+        #endif
+            if (param->provisioner_add_app_key_comp.err_code == 0) {
+                prov_key.app_idx = param->provisioner_add_app_key_comp.app_idx;
+                esp_err_t err = esp_ble_mesh_provisioner_bind_app_key_to_local_model(PROV_OWN_ADDR, prov_key.app_idx,
+                        ESP_BLE_MESH_VND_MODEL_ID_CLIENT, CID_ESP);
+                if (err != ESP_OK) {
+                    ESP_LOGE(TAG, "Failed to bind AppKey to vendor client");
+                }
             }
-        }
-        break;
-    case ESP_BLE_MESH_PROVISIONER_BIND_APP_KEY_TO_MODEL_COMP_EVT:
-        ESP_LOGI(TAG, "ESP_BLE_MESH_PROVISIONER_BIND_APP_KEY_TO_MODEL_COMP_EVT, err_code %d", param->provisioner_bind_app_key_to_model_comp.err_code);
-        break;
-    case ESP_BLE_MESH_PROVISIONER_STORE_NODE_COMP_DATA_COMP_EVT:
-        ESP_LOGI(TAG, "ESP_BLE_MESH_PROVISIONER_STORE_NODE_COMP_DATA_COMP_EVT, err_code %d", param->provisioner_store_node_comp_data_comp.err_code);
-        break;
-    default:
-        break;
+            break;
+
+        case ESP_BLE_MESH_PROVISIONER_BIND_APP_KEY_TO_MODEL_COMP_EVT:
+        #if NEW_CONN_DEBUG_INFO
+            ESP_LOGI(TAG, "ESP_BLE_MESH_PROVISIONER_BIND_APP_KEY_TO_MODEL_COMP_EVT, err_code %d", param->provisioner_bind_app_key_to_model_comp.err_code);
+        #endif
+            break;
+
+        case ESP_BLE_MESH_PROVISIONER_STORE_NODE_COMP_DATA_COMP_EVT:
+        #if NEW_CONN_DEBUG_INFO
+            ESP_LOGI(TAG, "ESP_BLE_MESH_PROVISIONER_STORE_NODE_COMP_DATA_COMP_EVT, err_code %d", param->provisioner_store_node_comp_data_comp.err_code);
+        #endif
+            break;
+
+        default:
+            break;
     }
 }
 
 static void example_ble_mesh_parse_node_comp_data(const uint8_t *data, uint16_t length)
 {
+#if NEW_CONN_DEBUG_INFO
     uint16_t cid, pid, vid, crpl, feat;
     uint16_t loc, model_id, company_id;
     uint8_t nums, numv;
@@ -286,6 +329,7 @@ static void example_ble_mesh_parse_node_comp_data(const uint8_t *data, uint16_t 
         }
     }
     ESP_LOGI(TAG, "*********************** Composition Data End ***********************");
+#endif
 }
 
 void example_ble_mesh_config_client_cb(esp_ble_mesh_cfg_client_cb_event_t event,
@@ -296,8 +340,10 @@ void example_ble_mesh_config_client_cb(esp_ble_mesh_cfg_client_cb_event_t event,
     esp_ble_mesh_node_t *node = NULL;
     esp_err_t err;
 
+#if NEW_CONN_DEBUG_INFO
     ESP_LOGI(TAG, "Config client, err_code %d, event %u, addr 0x%04x, opcode 0x%04" PRIx32,
         param->error_code, event, param->params->ctx.addr, param->params->opcode);
+#endif
 
     if (param->error_code) {
         ESP_LOGE(TAG, "Send config client message failed, opcode 0x%04" PRIx32, param->params->opcode);
@@ -347,7 +393,9 @@ void example_ble_mesh_config_client_cb(esp_ble_mesh_cfg_client_cb_event_t event,
                 ESP_LOGE(TAG, "Failed to send Config Model App Bind");
             }
         } else if (param->params->opcode == ESP_BLE_MESH_MODEL_OP_MODEL_APP_BIND) {
+        #if NEW_CONN_DEBUG_INFO
             ESP_LOGW(TAG, "%s, Provision and config successfully", __func__);
+        #endif
         }
         break;
     case ESP_BLE_MESH_CFG_CLIENT_PUBLISH_EVT:

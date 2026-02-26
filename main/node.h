@@ -30,6 +30,8 @@
 #define ESP_BLE_MESH_VND_MODEL_OP_SEND      ESP_BLE_MESH_MODEL_OP_3(0x00, CID_ESP)
 #define ESP_BLE_MESH_VND_MODEL_OP_STATUS    ESP_BLE_MESH_MODEL_OP_3(0x01, CID_ESP)
 
+#define NEW_CONN_DEBUG_INFO 0
+
 extern nvs_handle_t NVS_HANDLE;
 
 extern struct esp_ble_mesh_key {

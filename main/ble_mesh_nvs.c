@@ -33,7 +33,7 @@ esp_err_t ble_mesh_nvs_open(nvs_handle_t *handle)
         return err;
     }
 
-    ESP_LOGI(TAG, "Open namespace done, name \"%s\"", NVS_NAME);
+    // ESP_LOGI(TAG, "Open namespace done, name \"%s\"", NVS_NAME);
     return err;
 }
 
@@ -58,8 +58,8 @@ esp_err_t ble_mesh_nvs_store(nvs_handle_t handle, const char *key, const void *d
         return err;
     }
 
-    ESP_LOGI(TAG, "Store, key \"%s\", length %u", key, length);
-    ESP_LOG_BUFFER_HEX("EXAMPLE_NVS: Store, data", data, length);
+    // ESP_LOGI(TAG, "Store, key \"%s\", length %u", key, length);
+    // ESP_LOG_BUFFER_HEX("EXAMPLE_NVS: Store, data", data, length);
     return err;
 }
 
