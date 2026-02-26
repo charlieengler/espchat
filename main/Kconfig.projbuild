@@ -1,0 +1,15 @@
+menu "ESPChat Configuration"
+
+choice
+    prompt "Device Role"
+    default DEVICE_ROLE_NODE
+
+config DEVICE_ROLE_NODE
+    bool "Node"
+
+config DEVICE_ROLE_PROVISIONER
+    bool "Provisioner"
+
+endchoice
+
+endmenu
