@@ -87,6 +87,8 @@ void example_ble_mesh_provisioning_cb(esp_ble_mesh_prov_cb_event_t event,
             ESP_LOGI(TAG, "ESP_BLE_MESH_NODE_PROV_LINK_CLOSE_EVT, bearer %s",
                 param->node_prov_link_close.bearer == ESP_BLE_MESH_PROV_ADV ? "PB-ADV" : "PB-GATT");
         #endif
+
+            ESP_LOGI(TAG, "Successfully connected to provisioner");
             break;
         case ESP_BLE_MESH_NODE_PROV_COMPLETE_EVT:
         #if NEW_CONN_DEBUG_INFO
@@ -175,8 +177,8 @@ void example_ble_mesh_custom_model_cb(
                 ESP_LOGE(TAG, "Send failed 0x%06" PRIx32,
                         param->model_send_comp.opcode);
             } else {
-                ESP_LOGI(TAG, "Send success 0x%06" PRIx32,
-                        param->model_send_comp.opcode);
+                // ESP_LOGI(TAG, "Send success 0x%06" PRIx32,
+                //         param->model_send_comp.opcode);
             }
             break;
 
@@ -198,8 +200,6 @@ void node_send_vendor_message(struct msg_pkt *pkt)
 
         if (err != ESP_OK) {
             ESP_LOGE(TAG, "Node send failed (err %d)", err);
-        } else {
-            ESP_LOGI(TAG, "Node sent: [%s]: %s", pkt->username, pkt->msg);
         }
     } else {
         ESP_LOGE(TAG, "ctx has not been saved yet");

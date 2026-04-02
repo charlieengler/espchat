@@ -77,5 +77,7 @@ void app_main(void)
         return;
     }
 
+    ESP_LOGW(TAG, "Please set your username:");
+
     uart_loop(uart_buf_size);
 }
